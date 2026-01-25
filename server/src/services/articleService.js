@@ -2,12 +2,32 @@ import { nanoid } from 'nanoid';
 import { Article, Attachment, Comment } from '../config/database.js';
 import { getArticleFilePath } from '../utils/fileSystem.js';
 import * as versionService from './versionService.js';
+import { Op } from 'sequelize';
 import fs from 'fs';
 import path from 'path';
 import { attachmentsDir, dataDir } from '../config/paths.js';
 
-export async function readAllArticlesMeta(workspaceId = null) {
-	const where = workspaceId ? { workspaceId } : {};
+export async function readAllArticlesMeta(workspaceId = null, searchTerm = null) {
+	const whereConditions = [];
+	
+	if (workspaceId) {
+		whereConditions.push({ workspaceId });
+	}
+	
+	if (searchTerm && searchTerm.trim()) {
+		const searchPattern = `%${searchTerm.trim()}%`;
+		whereConditions.push({
+			[Op.or]: [
+				{ title: { [Op.iLike]: searchPattern } },
+				{ content: { [Op.iLike]: searchPattern } }
+			]
+		});
+	}
+	
+	const where = whereConditions.length > 0 
+		? (whereConditions.length === 1 ? whereConditions[0] : { [Op.and]: whereConditions })
+		: {};
+	
 	return Article.findAll({ 
 		attributes: ['id', 'title', 'createdAt', 'workspaceId', 'userId'], 
 		where,

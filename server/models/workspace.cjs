@@ -26,3 +26,5 @@ module.exports = (sequelize, DataTypes) => {
   return Workspace;
 };
 
+
+
