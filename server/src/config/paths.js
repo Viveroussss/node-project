@@ -8,3 +8,5 @@ export const dataDir = path.join(currentDir, '..', '..', 'data');
 export const attachmentsDir = path.join(currentDir, '..', '..', '..', 'attachments_storage');
 
 
+
+

@@ -22,6 +22,8 @@ export default function Logic() {
 	const [showNewArticleForm, setShowNewArticleForm] = useState(false);
 	const [notifications, setNotifications] = useState([]);
 	const [articleRefreshKey, setArticleRefreshKey] = useState(0);
+	const [searchTerm, setSearchTerm] = useState('');
+	const searchTimeoutRef = useRef(null);
 	const wsRef = useRef(null);
 	const { logout, user } = useAuth();
 	const navigate = useNavigate();
@@ -53,9 +55,14 @@ export default function Logic() {
 		setLoadingList(true);
 		setError('');
 		try {
-			const url = selectedWorkspaceId 
-				? `${API_BASE_URL}/api/articles?workspaceId=${selectedWorkspaceId}`
-				: `${API_BASE_URL}/api/articles`;
+			const params = new URLSearchParams();
+			if (selectedWorkspaceId) {
+				params.append('workspaceId', selectedWorkspaceId);
+			}
+			if (searchTerm && searchTerm.trim()) {
+				params.append('search', searchTerm.trim());
+			}
+			const url = `${API_BASE_URL}/api/articles${params.toString() ? `?${params.toString()}` : ''}`;
 			const res = await fetch(url, {
 				headers: authService.getAuthHeader()
 			});
@@ -89,6 +96,22 @@ export default function Logic() {
 	useEffect(() => {
 		refreshList();
 	}, [selectedWorkspaceId]);
+
+	// Handle search with debouncing
+	useEffect(() => {
+		if (searchTimeoutRef.current) {
+			clearTimeout(searchTimeoutRef.current);
+		}
+		searchTimeoutRef.current = setTimeout(() => {
+			refreshList();
+		}, 300); // 300ms debounce
+
+		return () => {
+			if (searchTimeoutRef.current) {
+				clearTimeout(searchTimeoutRef.current);
+			}
+		};
+	}, [searchTerm]);
 
 	useEffect(() => {
 		const wsUrl = process.env.NODE_ENV === 'production' 
@@ -202,8 +225,18 @@ export default function Logic() {
 	return (
 		<div>
 			<header>
-				<div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+				<div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
 					<h2 className="header-title">Articles</h2>
+					<div style={{ flex: 1, maxWidth: '400px', margin: '0 16px' }}>
+						<input
+							type="text"
+							className="header-search-input"
+							placeholder="Search articles..."
+							value={searchTerm}
+							onChange={(e) => setSearchTerm(e.target.value)}
+							style={{ width: '100%' }}
+						/>
+					</div>
 					<div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
 						{user?.role === 'admin' && (
 							<Button 
@@ -262,12 +295,13 @@ export default function Logic() {
 							</select>
 						</div>
 						<div className="section-header">
-							<strong>My Articles</strong>
+							<strong>Articles</strong>
 						</div>
 						<div style={{ marginBottom: '12px' }}>
 							<Button onClick={() => setShowNewArticleForm(true)}>+ New Article</Button>
 						</div>
 						{error && <div className="error-text">{error}</div>}
+						{loadingList && <div style={{ color: '#6b7280', fontSize: '14px', marginBottom: '8px' }}>Loading...</div>}
 						<ArticlesList
 							items={articles}
 							selectedId={selectedId}

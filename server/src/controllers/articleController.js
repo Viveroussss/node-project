@@ -6,7 +6,8 @@ import { ensureDataDir } from '../utils/fileSystem.js';
 export async function getAllArticles(req, res) {
 	try {
 		const workspaceId = req.query.workspaceId || null;
-		const list = await articleService.readAllArticlesMeta(workspaceId);
+		const searchTerm = req.query.search || null;
+		const list = await articleService.readAllArticlesMeta(workspaceId, searchTerm);
 		res.json(list);
 	} catch (err) {
 		handleDatabaseError(err, res, 'Failed to read articles');
