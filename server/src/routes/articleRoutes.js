@@ -12,6 +12,7 @@ router.use(authenticateToken);
 router.get('/', articleController.getAllArticles);
 router.get('/:id/versions', versionController.getArticleVersions);
 router.get('/:id/versions/:version', versionController.getArticleVersion);
+router.get('/:id/pdf', articleController.exportArticlePdf);
 router.get('/:id', articleController.getArticleById);
 router.post('/', validateArticle, articleController.createArticle);
 router.put('/:id', validateArticle, requireArticleOwnerOrAdmin, articleController.updateArticle);
