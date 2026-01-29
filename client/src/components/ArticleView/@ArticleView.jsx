@@ -14,6 +14,7 @@ export default function ArticleView({ id, totalCount = 0, refreshKey = 0, onEdit
 	const [selectedVersion, setSelectedVersion] = useState(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
+	const [exportingPdf, setExportingPdf] = useState(false);
 	const { logout, user } = useAuth();
 	const navigate = useNavigate();
 
@@ -184,6 +185,44 @@ export default function ArticleView({ id, totalCount = 0, refreshKey = 0, onEdit
 		}
 	};
 
+	const handleExportPdf = async () => {
+		if (!id) return;
+		setExportingPdf(true);
+		try {
+			const url = `${API_BASE_URL}/api/articles/${id}/pdf`;
+			const res = await fetch(url, {
+				headers: authService.getAuthHeader()
+			});
+			if (res.status === 401 || res.status === 403) {
+				logout();
+				navigate('/login');
+				return;
+			}
+			if (!res.ok) {
+				const err = await res.json().catch(() => ({}));
+				throw new Error(err.error || 'Export failed');
+			}
+			const blob = await res.blob();
+			const disposition = res.headers.get('Content-Disposition');
+			let filename = (article?.title || 'article').replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').slice(0, 80) + '.pdf';
+			if (disposition) {
+				const match = /filename="?([^";\n]+)"?/.exec(disposition);
+				if (match) filename = match[1].trim();
+			}
+			const blobUrl = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = blobUrl;
+			a.download = filename;
+			a.click();
+			URL.revokeObjectURL(blobUrl);
+		} catch (e) {
+			console.error('PDF export error:', e);
+			alert(e.message || 'Failed to export PDF.');
+		} finally {
+			setExportingPdf(false);
+		}
+	};
+
 	const isViewingVersion = article?.isVersion === true;
 
 	return (
@@ -247,13 +286,25 @@ export default function ArticleView({ id, totalCount = 0, refreshKey = 0, onEdit
 							</div>
 						</div>
 					)}
-					<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+					<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
 						<h3 className="article-title" style={{ margin: 0 }}>{article.title}</h3>
-						{canEdit() && (
-							<Button onClick={handleEdit} variant="secondary">
-								Edit
+						<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+							<Button
+								onClick={handleExportPdf}
+								variant="secondary"
+								disabled={exportingPdf}
+								title="Download this article as a PDF file"
+								aria-label={exportingPdf ? 'Exporting PDF…' : 'Export as PDF'}
+								aria-busy={exportingPdf}
+							>
+								{exportingPdf ? 'Exporting…' : 'Export as PDF'}
 							</Button>
-						)}
+							{canEdit() && (
+								<Button onClick={handleEdit} variant="secondary">
+									Edit
+								</Button>
+							)}
+						</div>
 					</div>
 					<div dangerouslySetInnerHTML={{ __html: article.content }} />
 					

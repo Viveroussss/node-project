@@ -1,7 +1,9 @@
 import * as articleService from '../services/articleService.js';
+import * as pdfService from '../services/pdfService.js';
 import { broadcastNotification } from '../utils/websocket.js';
 import { handleDatabaseError } from '../middleware/errorHandler.js';
 import { ensureDataDir } from '../utils/fileSystem.js';
+import { User } from '../config/database.js';
 
 export async function getAllArticles(req, res) {
 	try {
@@ -26,6 +28,35 @@ export async function getArticleById(req, res) {
 		res.json(article);
 	} catch (err) {
 		handleDatabaseError(err, res, 'Failed to read article');
+	}
+}
+
+export async function exportArticlePdf(req, res) {
+	try {
+		const article = await articleService.readArticleById(req.params.id, null);
+		if (!article) return res.status(404).json({ error: 'Not found' });
+
+		let authorEmail = null;
+		if (article.userId) {
+			try {
+				const user = await User.findByPk(article.userId);
+				if (user && user.email) authorEmail = user.email;
+			} catch {
+				// ignore
+			}
+		}
+
+		const buffer = await pdfService.buildArticlePdf(article, authorEmail);
+		const safeTitle = (article.title || 'article').replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').slice(0, 80);
+		const filename = `${safeTitle}.pdf`;
+
+		res.setHeader('Content-Type', 'application/pdf');
+		res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+		res.setHeader('Content-Length', buffer.length);
+		res.send(buffer);
+	} catch (err) {
+		console.error('PDF export error:', err);
+		handleDatabaseError(err, res, 'Failed to export PDF');
 	}
 }
 
